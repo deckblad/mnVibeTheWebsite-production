@@ -907,7 +907,9 @@
       try {
         for (let tries = 0; tries < 4 && mine === at && at.going === date && !real(month); tries++) {
           const was = [at.first, at.last, at.prev, at.next].join(" ");
-          await (date > at.last ? more() : less(true));
+          // Which way from the day chosen, not from the last day held: a month's grid runs into the next month's first
+          // days, so the 1st of next month is "held" while its month isn't in yet.
+          await (back ? less(true) : more());
           if ([at.first, at.last, at.prev, at.next].join(" ") === was) break;
         }
       } finally {
