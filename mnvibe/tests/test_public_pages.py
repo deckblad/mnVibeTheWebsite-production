@@ -498,7 +498,7 @@ def test_every_month_lists_its_grid_whichever_day_is_chosen(client, tuesday):
     css = (Path(settings.BASE_DIR) / "mnvibe/core/static/css/site.css").read_text(encoding="utf-8")
     assert ".cal-playhead { position: absolute;" in css and "transition: translate 0.75s" in css
     # Into another month the calendar slides to it (later months from the right, earlier from the left).
-    assert "if (swapped) reel(swapped, section, month < swapped.dataset.month, null, lag);" in script and "await (date > at.last ? more() : less(true));" in script
+    assert "if (swapped) reel(swapped, section, month < swapped.dataset.month, null, lag);" in script and "await (back ? less(true) : more());" in script  # by the chosen day: the grid runs into next month
     # A month whose page isn't in yet: brought in first, then the calendar and the row go there together.
     assert "at.going = date; // nothing let go meanwhile (unload)" in script and "sketch" not in script
     assert "adopt(document.importNode(section, true));" in script and "now.replaceWith(next);" in script
