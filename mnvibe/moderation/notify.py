@@ -137,6 +137,15 @@ def waiting_for(person) -> list:
                                    .order_by("submitted_at")))
 
 
+def pending_for(person) -> list:
+    """The queue's Pending tab, newest first: what's waiting for ``person`` and Trusted members' new items waiting out
+    their hold (Queued, :func:`mnvibe.moderation.holds.queued`). How many there are is the menu's count."""
+    from .holds import queued
+
+    return sorted(waiting_for(person) + reviewable_by(person, queued()),
+                  key=lambda s: s.submitted_at or s.created_at, reverse=True)
+
+
 def reviewable_by(person, submissions, limit=None) -> list:
     """Those of ``submissions`` that ``person`` may review: not their own,
     and about items (still there) they may edit. At most ``limit``."""
