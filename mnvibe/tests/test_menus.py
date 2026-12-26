@@ -469,6 +469,8 @@ def test_pages_swap_below_the_header_so_it_never_reloads(client, staff):
     pages = (static / "core/static/js/pages.js").read_text()
     assert r"const SKIP = /^\/(accounts|admin|tinymce|files)\/|\.[a-z0-9]{2,5}$/i;" in pages
     assert 'doc.querySelector(\'meta[name="mnv-full-load"]\')' in pages and "shell(doc) !== here" in pages
+    # an edit form is sent by the browser, not written over the page (every script would run twice: "duplicate variable")
+    assert 'if (method === "POST" && document.querySelector(\'meta[name="mnv-full-load"]\')) return;' in pages
     assert 'new CustomEvent("mnv:page", { detail: { history: scroll != null, stay: Boolean(stay), menu: { was, now } } })' in pages
     # Back and Forward light the main menu's new current item, as a click does
     bloom = (static / "core/static/js/bloom.js").read_text()
