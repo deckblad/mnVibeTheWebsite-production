@@ -166,7 +166,7 @@
     const EDGE = 0.86, arc = Math.asin(EDGE);
     const flatH = Math.round(arc * 2 * r * 0.9); // its painted (unrolled) height
     const flat = layer(lw, flatH), fx = flat.getContext("2d");
-    fx.drawImage(logo, 0, 0, lw, flatH);
+    try { fx.drawImage(logo, 0, 0, lw, flatH); } catch { return; } // the logo didn't load ("broken"): it stays the plain <img>
     const src = fx.getImageData(0, 0, lw, flatH).data;
     // Each row squeezed and lit, not yet bowed; bend() lays them out with the bow of the glass's current turn.
     const rows = layer(lw, H), rc = rows.getContext("2d"), out = rc.createImageData(lw, H), px = out.data;
