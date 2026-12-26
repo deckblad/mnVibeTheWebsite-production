@@ -180,7 +180,9 @@
         history.pushState({ mnv: true, key }, "", final);
       } else if (final.href !== location.href) history.replaceState({ ...history.state, mnv: true, key }, "", final);
       shown = final.pathname + final.search;
-      if (document.startViewTransition && !calm() && !stay) document.startViewTransition(() => swap(doc, final, scroll, stay));
+      // A skipped crossfade (the window changed size meanwhile: a phone's address bar) still swaps the page in; only its
+      // ready promise is turned down, so that's let go. The swap's own errors still show (updateCallbackDone).
+      if (document.startViewTransition && !calm() && !stay) document.startViewTransition(() => swap(doc, final, scroll, stay)).ready.catch(() => {});
       else swap(doc, final, scroll, stay);
     } catch (error) {
       if (error.name !== "AbortError") full(url);
@@ -213,6 +215,9 @@
     const stay = form.hasAttribute("data-stay") ? { y: scrollY, id: submitter?.id } : null;
     const method = (submitter?.getAttribute("formmethod") || form.method || "get").toUpperCase();
     if (!ours(action) || (method !== "GET" && method !== "POST")) return;
+    // Sent from a page that loads in full (an edit form): the browser sends it, so its answer (the form again, with
+    // its errors) loads in full too. Written over this page instead, every script would run twice in one window.
+    if (method === "POST" && document.querySelector('meta[name="mnv-full-load"]')) return;
     event.preventDefault();
     const data = new FormData(form, submitter);
     if (method === "GET") {

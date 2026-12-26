@@ -68,8 +68,7 @@ def queue(request):
         url = reverse("moderation:queue")
         return redirect(url if show == Status.PENDING else f"{url}?status={show}")
     if show == Status.PENDING:
-        shown = sorted(notify.waiting_for(request.user) + notify.reviewable_by(request.user, holds.queued()),
-                       key=lambda s: s.submitted_at or s.created_at, reverse=True)  # newest first
+        shown = notify.pending_for(request.user)  # newest first
     else:
         found = Submission.objects.exclude(state__in=[Submission.State.DRAFT, Submission.State.PENDING]
                                            if show != "all" else [Submission.State.DRAFT])

@@ -34,9 +34,9 @@ def site(request):
         values["umami_id"] = stats.umami_website_id
     if values["moderates"]:
         from mnvibe.cases.views import staff_count
-        from mnvibe.moderation.notify import waiting_for
+        from mnvibe.moderation.notify import pending_for
 
-        values["queue_count"] = len(waiting_for(request.user))
+        values["queue_count"] = len(pending_for(request.user))  # all of the queue's Pending tab, Queued ones too
         values["moderation_count"] = values["queue_count"]
         values["cases_count"] = staff_count(request.user)
         values["menu_count"] = values["moderation_count"] + values["cases_count"]  # the account menu's badge

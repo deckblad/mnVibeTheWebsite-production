@@ -32,7 +32,7 @@
   {% if pending %}
   <fieldset>
     <legend>Decision</legend>
-    {% if queued %}<p>Queued: it goes live {{ submission.hold_until|short_datetime }}. Approve publishes it now.</p>
+    {% if queued %}<p>Queued: it goes live in {{ submission.hold_until|timeuntil }}, at {{ submission.hold_until|short_datetime }}. Approve publishes it now.</p>
     <p><button type="submit" name="decision" value="approve">Approve</button></p>{% else %}
     <div class="field">
       <label for="id_note">Note to the member (optional)</label>

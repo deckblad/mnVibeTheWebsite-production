@@ -59,10 +59,12 @@ def test_a_trusted_members_new_item_is_queued_and_a_moderator_can_publish_it_ear
     page = client.get("/moderation/").content.decode()  # Pending: waiting for review, then queued
     assert 'value="queued"' not in page and '<option value="pending" selected>Pending</option>' in page
     assert "<td>Queued</td>" in page and "Night Shift</a>" in page
-    assert ">Content (0)</a>" in page  # nothing waits on a moderator
+    assert ">Content (1)</a>" in page and 'data-waiting="1"' in page  # Queued counts too, on the menu's badge
     assert "<td>Queued</td>" in client.get("/moderation/?status=all").content.decode()
     page = client.get(f"/moderation/{submission.pk}/").content.decode()
     assert 'value="approve"' in page and 'value="reject"' not in page
+    assert "Queued: it goes live in 23\xa0hours" in page  # the countdown, as on the member's own page
+    assert "It goes live in 23\xa0hours" in client.get(act.get_absolute_url()).content.decode()  # staff see it too
     page = client.post("/moderation/", {"action": "approve", "selected": [submission.pk]},
                        follow=True).content.decode()
     assert "Published 1 submission:" in page
