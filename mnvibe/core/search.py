@@ -16,6 +16,10 @@ Uses PostgreSQL's own text search, so there's no extra service to run:
   (a bio naming acts it played with, say) or a close spelling of its name. Best match: title matches first, then connected names,
   then text; among equally good matches, genres, then the newest. A
   series' dates appear once, as the series page.
+* **An artist, venue, promoter or label searched for** (the top result, or its name exactly what was typed): after
+  the directory pages, its own shows still to come (an artist's lineups, a venue's, and what each presents), then
+  everything else found, together;
+  both newest first (a show by its date, the rest by when it was published) (:func:`_host_first`).
 
 Only published items are found.
 
@@ -32,6 +36,7 @@ from django.contrib.postgres.expressions import ArraySubquery
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
 from django.db.models import F, FloatField, Func, OuterRef, Q, TextField, Value
 from django.db.models.functions import Coalesce, Greatest, Length
+from django.utils import timezone
 
 from mnvibe.articles.models import Article
 from mnvibe.core.models import Genre
@@ -160,6 +165,46 @@ def _ranked(row):
     return (group, -round(row["score"] / STEP), row["kind"] not in HUBS, -row["date"])
 
 
+def _finishes(show) -> float:
+    """When a show is over (its start, if it has no end): until then it's still to come."""
+    at = show.ends_at or show.starts_at
+    return at.timestamp() if at else 0
+
+
+#: Directory kinds whose shows lead the results when one is searched for: the shows that are its own.
+HOSTS = {
+    "promoter": lambda item: Q(presenters__promoter=item),
+    "venue": lambda item: Q(venue=item),
+    "artist": lambda item: Q(lineup__artist=item) | Q(presenters__artist=item),
+    "label": lambda item: Q(presenters__label=item),
+}
+
+
+def _host_first(found: list[dict], text: str) -> list[dict]:
+    """Searching for an artist, venue, promoter or label (the top result, or its name exactly what was typed): after
+    the directory and genre pages that match, its own shows still to come (it plays, presents or holds them), then
+    everything else found, together; both newest first (a show by its date, the rest by when it was published)."""
+    lead = found[0] if found and found[0]["kind"] in HOSTS else None
+    lead = lead or next((r for r in found if r["kind"] in HOSTS and plain(r["item"].title) == text), None)
+    if lead is None:
+        return found
+    now = timezone.now().timestamp()
+    shows = [r for r in found if r["kind"] == "show"]
+    # Its shows, found or not (a show isn't searched by its presenters, and a title may name none of them).
+    theirs = Event.objects.published().select_related("venue", "series").filter(
+        HOSTS[lead["kind"]](lead["item"])).distinct()
+    have = {r["item"].pk for r in shows}
+    for item in theirs.exclude(pk__in=have):
+        shows.append({"kind": "show", "label": LABELS["show"], "item": item, "url": item.get_absolute_url(),
+                      "score": 0.0, "date": item.starts_at.timestamp() if item.starts_at else 0, "named": True})
+    mine = set(theirs.values_list("pk", flat=True))
+    upcoming = [r for r in shows if r["item"].pk in mine and _finishes(r["item"]) >= now]
+    others = [r for r in found if r["kind"] != "show"]
+    rest = [r for r in shows if r not in upcoming] + [r for r in others if _group(r) != 0]
+    newest = lambda r: -r["date"]  # noqa: E731
+    return [r for r in others if _group(r) == 0] + sorted(upcoming, key=newest) + sorted(rest, key=newest)
+
+
 def search(keys: str, kind: str = "") -> list[dict]:
     """Matches for ``keys``, best first: [{"kind", "label", "item", "url", "score"}]."""
     query = query_for(keys)
@@ -192,6 +237,7 @@ def search(keys: str, kind: str = "") -> list[dict]:
             found.append({"kind": name, "label": LABELS[name], "item": item, "url": item.get_absolute_url(),
                           "score": item.score, "date": dated.timestamp() if dated else 0, "named": named})
     found.sort(key=_ranked)
+    found = _host_first(found, text)
     seen, results = set(), []
     for row in found:  # a series' dates all lead to the series page: list it once
         if row["url"] not in seen:
