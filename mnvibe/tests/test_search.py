@@ -95,10 +95,12 @@ def test_a_directory_page_searched_for_lists_its_shows_to_come_then_the_rest_new
         ("Show", "Other Party"), ("Show", "Jumpsuit Afterparty"), ("Performance", "Jumpsuit Mix"),
         ("Show", "Jumpsuit Reunion"), ("Stuff", "Scene Report"), ("Show", "Old One"),
     ]
-    # Two pages of that name: the top one's shows lead (the promoter's aren't found by name, so they aren't listed).
-    Artist.objects.create(title="Jumpsuit", status=PUBLISHED)
+    # Two pages of that name lead together, their shows to come interspersed, newest first.
+    LineupSlot.objects.create(event=show("Artist Set", 10), artist=Artist.objects.create(title="Jumpsuit",
+                                                                                      status=PUBLISHED))
     found = results(client, "jumpsuit")
-    assert set(found[:2]) == {("Promoter", "Jumpsuit"), ("Artist", "Jumpsuit")} and found[2] == ("Show", "Other Party")
+    assert set(found[:2]) == {("Promoter", "Jumpsuit"), ("Artist", "Jumpsuit")}
+    assert found[2:5] == [("Show", "Later One"), ("Show", "Artist Set"), ("Show", "Soon One")]
     assert results(client, "jumpsuit", type="show")[0] == ("Show", "Jumpsuit Afterparty")  # Shows only: as before
 
     hall = Venue.objects.create(title="Glass Hall", status=PUBLISHED)  # a venue: the shows held there

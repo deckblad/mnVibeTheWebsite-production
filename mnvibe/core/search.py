@@ -18,7 +18,7 @@ Uses PostgreSQL's own text search, so there's no extra service to run:
   series' dates appear once, as the series page.
 * **An artist, venue, promoter or label searched for** (the top result, or its name exactly what was typed): after
   the directory pages, its own shows still to come (an artist's lineups, a venue's, and what each presents), then
-  everything else found, together;
+  everything else found, together (pages sharing the name lead together, their shows interspersed);
   both newest first (a show by its date, the rest by when it was published) (:func:`_host_first`).
 
 Only published items are found.
@@ -183,16 +183,21 @@ HOSTS = {
 def _host_first(found: list[dict], text: str) -> list[dict]:
     """Searching for an artist, venue, promoter or label (the top result, or its name exactly what was typed): after
     the directory and genre pages that match, its own shows still to come (it plays, presents or holds them), then
-    everything else found, together; both newest first (a show by its date, the rest by when it was published)."""
-    lead = found[0] if found and found[0]["kind"] in HOSTS else None
-    lead = lead or next((r for r in found if r["kind"] in HOSTS and plain(r["item"].title) == text), None)
-    if lead is None:
+    everything else found, together; both newest first (a show by its date, the rest by when it was published).
+    Pages sharing that name (an artist and a promoter both called it) lead together: their shows interspersed."""
+    names = {text}
+    if found and found[0]["kind"] in HOSTS:
+        names.add(plain(found[0]["item"].title))
+    leads = [r for r in found if r["kind"] in HOSTS and (r is found[0] or plain(r["item"].title) in names)]
+    if not leads:
         return found
     now = timezone.now().timestamp()
     shows = [r for r in found if r["kind"] == "show"]
     # Its shows, found or not (a show isn't searched by its presenters, and a title may name none of them).
-    theirs = Event.objects.published().select_related("venue", "series").filter(
-        HOSTS[lead["kind"]](lead["item"])).distinct()
+    own = Q(pk__in=[])
+    for lead in leads:
+        own |= HOSTS[lead["kind"]](lead["item"])
+    theirs = Event.objects.published().select_related("venue", "series").filter(own).distinct()
     have = {r["item"].pk for r in shows}
     for item in theirs.exclude(pk__in=have):
         shows.append({"kind": "show", "label": LABELS["show"], "item": item, "url": item.get_absolute_url(),
