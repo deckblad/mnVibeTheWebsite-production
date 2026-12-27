@@ -95,10 +95,10 @@ def test_a_directory_page_searched_for_lists_its_shows_to_come_then_the_rest_new
         ("Show", "Other Party"), ("Show", "Jumpsuit Afterparty"), ("Performance", "Jumpsuit Mix"),
         ("Show", "Jumpsuit Reunion"), ("Stuff", "Scene Report"), ("Show", "Old One"),
     ]
-    # An artist ranked above it: still, its name is what was typed.
+    # Two pages of that name: the top one's shows lead (the promoter's aren't found by name, so they aren't listed).
     Artist.objects.create(title="Jumpsuit", status=PUBLISHED)
     found = results(client, "jumpsuit")
-    assert set(found[:2]) == {("Promoter", "Jumpsuit"), ("Artist", "Jumpsuit")} and found[2] == ("Show", "Later One")
+    assert set(found[:2]) == {("Promoter", "Jumpsuit"), ("Artist", "Jumpsuit")} and found[2] == ("Show", "Other Party")
     assert results(client, "jumpsuit", type="show")[0] == ("Show", "Jumpsuit Afterparty")  # Shows only: as before
 
     hall = Venue.objects.create(title="Glass Hall", status=PUBLISHED)  # a venue: the shows held there
@@ -134,9 +134,9 @@ def test_directory_pages_go_first_only_when_their_name_matches(client):
     show("Warehouse", 5, body="<p>DVS1 all night.</p>")
     Release.objects.create(title="DVS1 Live", kind=Release.Kind.PERFORMANCE, status=PUBLISHED)
     found = results(client, "dvs1")
-    assert found[:2] == [("Artist", "DVS1"), ("Performance", "DVS1 Live")]
-    # Only their text mentions DVS1 (a bio, a show's description): at the bottom.
-    assert set(found[2:]) == {("Artist", "Autokinetic"), ("Show", "Warehouse")}
+    # Only its bio mentions DVS1: not with the names, but among the rest, newest first (the artist DVS1 is top).
+    assert found[:2] == [("Artist", "DVS1"), ("Show", "Warehouse")]
+    assert set(found[2:]) == {("Performance", "DVS1 Live"), ("Artist", "Autokinetic")}
 
 
 def test_close_spellings_are_found_but_not_ranked_as_name_matches(client):
