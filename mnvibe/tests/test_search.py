@@ -101,7 +101,7 @@ def test_a_directory_page_searched_for_lists_its_shows_to_come_then_the_rest_new
     found = results(client, "jumpsuit")
     assert set(found[:2]) == {("Promoter", "Jumpsuit"), ("Artist", "Jumpsuit")}
     assert found[2:5] == [("Show", "Later One"), ("Show", "Artist Set"), ("Show", "Soon One")]
-    assert results(client, "jumpsuit", type="show")[0] == ("Show", "Jumpsuit Afterparty")  # Shows only: as before
+    assert results(client, "jumpsuit", type="show")[:2] == [("Show", "Artist Set"), ("Show", "Jumpsuit Afterparty")]  # Shows only: as before
 
     hall = Venue.objects.create(title="Glass Hall", status=PUBLISHED)  # a venue: the shows held there
     show("Glass Hall Opening", -5, venue=hall)
