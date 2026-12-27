@@ -10,7 +10,7 @@ from django.utils import timezone
 from mnvibe.articles.models import Article
 from mnvibe.core.models import Genre, Status
 from mnvibe.directory.models import Artist, Label, Promoter, Venue
-from mnvibe.events.models import LineupSlot
+from mnvibe.events.models import LineupSlot, Presenter
 from mnvibe.releases.models import Release, ReleaseCredit
 
 from .helpers import show
@@ -56,8 +56,8 @@ def test_partial_words_typos_and_accents(client):
     assert ("Artist", "Décadence Crew") in results(client, "decadance crew")  # close spelling
 
 
-def test_directory_first_then_shows_and_media_newest_first(client):
-    Promoter.objects.create(title="Jumpsuit", status=PUBLISHED)
+def test_names_first_then_shows_and_media_newest_first(client):
+    Genre.objects.create(name="Jumpsuit")  # top, so not a directory page's own order (test_a_directory_page_searched_for...)
     show("Jumpsuit", -100)
     show("Jumpsuit", 10)
     LineupSlot.objects.create(event=show("Basement", 3), artist=Artist.objects.create(title="DJ Jumpsuit",
@@ -67,7 +67,7 @@ def test_directory_first_then_shows_and_media_newest_first(client):
                            published_at=timezone.now() - timedelta(days=50))
     Article.objects.create(title="Jumpsuit Report", status=PUBLISHED)
     found = results(client, "jumpsuit")
-    assert found[:2] == [("Artist", "DJ Jumpsuit"), ("Promoter", "Jumpsuit")] or         found[:2] == [("Promoter", "Jumpsuit"), ("Artist", "DJ Jumpsuit")]  # directory pages first
+    assert found[:2] == [("Genre", "Jumpsuit"), ("Artist", "DJ Jumpsuit")]  # names that match first
     # Then shows (by their date) and media (by when published) whose title or lineup matches, newest first.
     assert found[2:6] == [("Show", "Jumpsuit"), ("Show", "Basement"), ("Performance", "Jumpsuit Mix"),
                           ("Show", "Jumpsuit")]
@@ -75,6 +75,48 @@ def test_directory_first_then_shows_and_media_newest_first(client):
     assert set(found[6:]) == {("Stuff", "Jumpsuit Report"), ("Show", "Other Party")}
     page = client.get("/search", {"keys": "jumpsuit"}).content.decode()
     assert page.index(f"{timezone.localtime(timezone.now() + timedelta(days=10)).year}") < page.index("Other Party")
+
+
+def test_a_directory_page_searched_for_lists_its_shows_to_come_then_the_rest_newest_first(client):
+    crew = Promoter.objects.create(title="Jumpsuit", status=PUBLISHED)
+    for title, days in (("Later One", 20), ("Soon One", 2), ("Old One", -30)):  # titles that don't name it
+        Presenter.objects.create(event=show(title, days), promoter=crew)
+    show("Jumpsuit Afterparty", 1)  # others that match, or only mention it
+    show("Other Party", 5, body="<p>After the jumpsuit show.</p>")
+    show("Jumpsuit Reunion", -2)
+    Release.objects.create(title="Jumpsuit Mix", kind=Release.Kind.PERFORMANCE, status=PUBLISHED,
+                           published_at=timezone.now() - timedelta(days=1))
+    Article.objects.create(title="Scene Report", body="<p>Jumpsuit threw a great one.</p>", status=PUBLISHED,
+                           published_at=timezone.now() - timedelta(days=10))
+    assert results(client, "jumpsuit") == [
+        ("Promoter", "Jumpsuit"),
+        ("Show", "Later One"), ("Show", "Soon One"),  # its own to come, newest first
+        # then the rest, together, newest first (a show by its date, the rest by when published)
+        ("Show", "Other Party"), ("Show", "Jumpsuit Afterparty"), ("Performance", "Jumpsuit Mix"),
+        ("Show", "Jumpsuit Reunion"), ("Stuff", "Scene Report"), ("Show", "Old One"),
+    ]
+    # An artist ranked above it: still, its name is what was typed.
+    Artist.objects.create(title="Jumpsuit", status=PUBLISHED)
+    found = results(client, "jumpsuit")
+    assert set(found[:2]) == {("Promoter", "Jumpsuit"), ("Artist", "Jumpsuit")} and found[2] == ("Show", "Later One")
+    assert results(client, "jumpsuit", type="show")[0] == ("Show", "Jumpsuit Afterparty")  # Shows only: as before
+
+    hall = Venue.objects.create(title="Glass Hall", status=PUBLISHED)  # a venue: the shows held there
+    show("Glass Hall Opening", -5, venue=hall)
+    show("Night Out", 3, venue=hall)
+    show("Glass Hall Benefit", 9)  # elsewhere, naming it
+    assert results(client, "glass hall") == [("Venue", "Glass Hall"), ("Show", "Night Out"),
+                                             ("Show", "Glass Hall Benefit"), ("Show", "Glass Hall Opening")]
+
+    dj = Artist.objects.create(title="Velvet Ray", status=PUBLISHED)  # an artist: its lineups and what it presents
+    LineupSlot.objects.create(event=show("Late Set", 4), artist=dj)
+    Presenter.objects.create(event=show("Ray Presents", 6), artist=dj)
+    show("Velvet Ray Tribute", -3)
+    assert results(client, "velvet ray") == [("Artist", "Velvet Ray"), ("Show", "Ray Presents"), ("Show", "Late Set"),
+                                             ("Show", "Velvet Ray Tribute")]
+    imprint = Label.objects.create(title="Copper Disc", status=PUBLISHED)  # a label: what it presents
+    Presenter.objects.create(event=show("Label Night", 8), label=imprint)
+    assert results(client, "copper disc")[:2] == [("Label", "Copper Disc"), ("Show", "Label Night")]
 
 
 def test_directory_matches_always_come_before_shows_and_audio(client):
