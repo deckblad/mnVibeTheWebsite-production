@@ -800,9 +800,10 @@ the reverse. On request:
 ```sh
 ./scripts/refresh-from-prod.sh            # database only
 ./scripts/refresh-from-prod.sh --media    # database + media
+./scripts/refresh-from-prod.sh /path/to/mnvibe-YYYY-MM-DD.sql.gz   # a given dump, e.g. a nightly one
 ```
 
-- **Database:** loads production's newest nightly dump (`latest.sql.gz` in `PROD_BACKUP_DIR`), applies newer migrations, then runs `anonymize_users`: every member's email becomes a placeholder (so test environments never email real people) and their password is disabled. Staff accounts keep their email and password. Names, display names included, are kept, so content reads the same as on production. Staging is public, so it must not hold members' real logins.
+- **Database:** loads production's dump from before its last deploy (`latest.sql.gz` in `PROD_BACKUP_DIR`), or the dump file given. For newer content, pass the newest nightly dump from `rollingBackups/`. Then it applies newer migrations, then runs `anonymize_users`: every member's email becomes a placeholder (so test environments never email real people) and their password is disabled. Staff accounts keep their email and password. Names, display names included, are kept, so content reads the same as on production. Staging is public, so it must not hold members' real logins.
 - **Media (`--media`, staging only):** makes the media folder an exact copy of production's. Anything added in dev or staging is **deleted**. Dev and staging share one media folder, so this refreshes dev's media too.
 - Missing thumbnails are queued afterwards.
 - The script refuses to run unless `.env` says `DJANGO_ENV=staging` or `dev`.
