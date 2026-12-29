@@ -261,7 +261,11 @@
   new ResizeObserver(draw).observe(glass);
   if (env) {
     const img = new Image();
-    img.onload = () => {
+    // decode() fails when the photo arrives but can't be read (a proxy may mangle it): the glass then goes
+    // without the reflection, where drawing the broken picture would throw.
+    img.src = env;
+    img.decode().then(() => {
+      if (!img.naturalWidth) return;
       const c = document.createElement("canvas");
       c.width = 828; c.height = Math.round((828 * img.naturalHeight) / img.naturalWidth);
       const cx = c.getContext("2d");
@@ -282,8 +286,7 @@
       }
       photo = { width: c.width, height: c.height, pixels };
       shine();
-    };
-    img.src = env;
+    }, () => {});
   }
 
   // Follow the thump (header-fx.js) on every frame. Its zoom bends the view harder, so the glass magnifies on the

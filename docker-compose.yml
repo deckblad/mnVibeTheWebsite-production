@@ -44,6 +44,7 @@ services:
         condition: service_healthy
     volumes:
       - ${MEDIA_DIR:-./data/media}:/data/media
+      - static:/app/staticfiles:ro  # the static manifest, for {% static %} in emails
 
   # Hourly jobs: the next dates of repeating shows, abandoned uploads.
   scheduler:
@@ -56,6 +57,7 @@ services:
         condition: service_healthy
     volumes:
       - ${MEDIA_DIR:-./data/media}:/data/media
+      - static:/app/staticfiles:ro  # the static manifest, for {% static %} in emails
       - ${ROLLING_BACKUP_DIR:-./data/rollingBackups}:/data/rolling-backups
 
   caddy:
