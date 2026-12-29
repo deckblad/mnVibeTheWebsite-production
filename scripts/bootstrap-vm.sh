@@ -40,4 +40,5 @@ fi
 
 docker --version
 docker compose version
-echo "Docker host ready. Next: clone the repo into /srv/mnvibe (see docs/deployment.md)."
+echo "Docker host ready. Log out and back in, then run scripts/setup-site-vm.sh (site VM)"
+echo "or scripts/setup-ops-vm.sh (GlitchTip and Umami VM). See docs/deployment.md."

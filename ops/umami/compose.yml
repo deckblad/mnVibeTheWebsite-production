@@ -1,7 +1,8 @@
 # Umami: mnVibe's self-hosted visitor stats (docs/deployment.md, "Visitor stats (Umami)").
 # Runs beside GlitchTip on its VM (10.0.0.170), dashboard on the local network only. Visitors' browsers reach it
 # through the site's /stats/ (Caddyfile), which passes on only the tracker script and its hits, so Umami is never
-# on the internet. Secrets live in .env beside this file (copy .env.example).
+# on the internet. Caddy goes through Bouncer (port 3100), which drops bot hits (datacenter addresses, bot user
+# agents, automated browsers, referrer spam) before they reach Umami. Secrets live in .env beside this file (copy .env.example).
 services:
   postgres:
     image: postgres:18
@@ -30,6 +31,22 @@ services:
       # The visitor's address, as the site's Caddy passes it on (Umami keeps only the country and region).
       CLIENT_IP_HEADER: x-client-ip
       DISABLE_TELEMETRY: "1"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # github.com/loopwerk/Bouncer: serves Umami's tracker and passes on only hits that don't look like bots.
+  bouncer:
+    image: ghcr.io/loopwerk/bouncer:latest
+    depends_on:
+      - umami
+    ports:
+      - "3100:3100"
+    environment:
+      BOUNCER_UPSTREAM: http://umami:3000
+      # The visitor's address, as the site's Caddy passes it on.
+      BOUNCER_IP_HEADER: x-client-ip
     restart: unless-stopped
     logging:
       driver: json-file
