@@ -183,6 +183,24 @@ sudo bash bootstrap-vm.sh       # Docker, git, guest agent, NAS mount tools, aut
 exit                            # log back in so the docker group applies
 ```
 
+### Rebuilding a site VM (the script)
+
+`scripts/setup-site-vm.sh` does steps 3 and 4 below in one go, and can bring
+a lost VM back from its NAS backups. Make the VM (steps 1 and 2, same address
+as the old one), then on it:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/deckblad/mnVibeTheWebsite-production/main/scripts/setup-site-vm.sh -o setup-site-vm.sh
+bash setup-site-vm.sh production --restore   # or: staging --restore
+```
+
+- It mounts the environment's NAS folder at `/mnt/nas` (asking once for the NAS user and password), and on staging production's folder read-only at `/mnt/prod`. `--nas //host/share/folder` names another NAS; `--no-nas` keeps everything on the VM's disk.
+- It makes the deploy key and waits while you add it to the repository (it prints the `gh` command).
+- `--restore` takes `.env` and the database from the newest dump in `/mnt/nas/deployBackups` (`env.backup` and `latest.sql.gz`, which `backup.sh` writes before every deploy). Media is already on the NAS. Without `--restore` you get an empty site: new secrets, a few questions for the keys, and the first admin account.
+- Then it runs `deploy.sh`. Steps already done are skipped, so it's safe to run again.
+
+Shut the old VM down once the new one serves the site: two VMs on one tunnel share its traffic.
+
 ### 3. Files on a NAS (optional)
 
 Uploaded images, audio and video, plus the database dumps, can be
@@ -777,7 +795,9 @@ blank is switched off. Dev and staging never load them.
 Umami runs beside GlitchTip on VM 130, from `/srv/umami` (`ops/umami/compose.yml`: Umami and its own Postgres),
 with its dashboard at **http://10.0.0.170:3000** on the local network only. Visitors' browsers reach it through the
 site's `/stats/`, where Caddy passes on only the tracker script and its hits (`/stats/script.js`,
-`/stats/api/send`) to `UMAMI_UPSTREAM`. Umami gets each visitor's address from Caddy but keeps only the country and
+`/stats/api/send`) to `UMAMI_UPSTREAM`. That's [Bouncer](https://github.com/loopwerk/Bouncer) on port 3100, in
+the same compose file, which drops hits that look like bots (datacenter addresses such as the Singapore crawlers,
+bot user agents, automated browsers, referrer spam, missing or mismatched headers) and passes the rest to Umami. Umami gets each visitor's address from Caddy but keeps only the country and
 region.
 
 ```sh
@@ -790,7 +810,23 @@ docker compose up -d
 
 Then in Umami (http://10.0.0.170:3000): sign in as `admin` / `umami` and change the password straight away, add a
 website for mnvibe.com, and copy its **Website ID** into Site settings > Analytics. On production, set
-`UMAMI_UPSTREAM=10.0.0.170:3000` in `.env` and `docker compose up -d`.
+`UMAMI_UPSTREAM=10.0.0.170:3100` (Bouncer) in `.env` and `docker compose up -d`.
+
+### Rebuilding the ops VM
+
+GlitchTip, Umami and Bouncer keep nothing worth backing up, so a lost ops VM is rebuilt empty. Make a VM as in
+[Creating a server VM](#creating-a-server-vm-staging-or-production) (steps 1 and 2, address 10.0.0.170, 2 GB RAM),
+run `bootstrap-vm.sh` on it, log back in, then:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/deckblad/mnVibeTheWebsite-production/main/scripts/setup-ops-vm.sh -o setup-ops-vm.sh
+bash setup-ops-vm.sh            # --ip <address> for another address
+```
+
+It copies `ops/glitchtip` and `ops/umami` to `/srv`, makes both `.env` files with new secrets (asking for
+GlitchTip's `EMAIL_URL`), starts them and checks they answer. It ends with what's left to do by hand: the
+GlitchTip project (a new DSN for staging's and production's `.env`), Umami's password and website (a new website
+ID for Site settings > Analytics), and `UMAMI_UPSTREAM` on production.
 
 ## Refreshing staging and dev with production data
 
