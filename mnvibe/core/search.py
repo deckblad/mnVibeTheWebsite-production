@@ -206,7 +206,7 @@ def _host_first(found: list[dict], text: str) -> list[dict]:
     upcoming = [r for r in shows if r["item"].pk in mine and _finishes(r["item"]) >= now]
     others = [r for r in found if r["kind"] != "show"]
     rest = [r for r in shows if r not in upcoming] + [r for r in others if _group(r) != 0]
-    newest = lambda r: -r["date"]  # noqa: E731
+    newest = lambda r: -r["date"]
     return [r for r in others if _group(r) == 0] + sorted(upcoming, key=newest) + sorted(rest, key=newest)
 
 
