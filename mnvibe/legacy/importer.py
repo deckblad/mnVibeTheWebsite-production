@@ -262,7 +262,8 @@ class DrupalImporter:
                 continue
             user = User.objects.filter(legacy_uid=uid).first() or User(legacy_uid=uid)
             user.username = u["name"]
-            user.email = u["mail"] or ""
+            # Lowercase, as allauth stores and looks up addresses (accounts migration 0029).
+            user.email = (u["mail"] or "").strip().lower()
             if u.get("display_name") and u["display_name"] != u["name"]:
                 user.display_name = u["display_name"]
             user.is_active = bool(u["status"])
