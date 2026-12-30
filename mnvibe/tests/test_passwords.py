@@ -87,6 +87,18 @@ def test_a_reset_for_a_members_address_sends_the_reset_email(client, mailoutbox)
     assert [m.to for m in mailoutbox] == [["ann@example.com"]]
 
 
+def test_an_address_imported_with_capitals_is_lowercased_so_its_reset_email_is_sent(client, mailoutbox):
+    import importlib
+
+    from django.apps import apps
+
+    ann = User.objects.create_user("ann", "Ann.Example@Example.com", "purple tractor dances slowly")
+    EmailAddress.objects.create(user=ann, email=ann.email, verified=True, primary=True)
+    importlib.import_module("mnvibe.accounts.migrations.0029_lowercase_emails").lowercase_emails(apps, None)
+    client.post("/accounts/password/reset/", {"email": "Ann.Example@example.com"})
+    assert [m.to for m in mailoutbox] == [["ann.example@example.com"]]
+
+
 @pytest.mark.parametrize("url", ["/accounts/password/reset/key/1-bad-token/", "/accounts/password/reset/key/done/",
                                  "/accounts/confirm-email/nonsense/", "/accounts/inactive/"])
 def test_account_pages_with_only_text_have_it_in_a_card(client, url):
