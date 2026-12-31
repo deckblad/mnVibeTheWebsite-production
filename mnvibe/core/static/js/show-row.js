@@ -124,10 +124,18 @@
     run.frame = requestAnimationFrame(step);
   };
 
+  // The card a day starts at: its first show, or with none, the next one. Today, a show that started on an earlier day
+  // and hasn't ended yet comes first: it's still on.
+  const landing = (shows, date) => {
+    const now = Date.now();
+    const on = date === at.today && shows.find((c) => c.dataset.date < date && c.dataset.ends && Date.parse(c.dataset.ends) >= now);
+    return on || shows.find((c) => c.dataset.date >= date) || shows.at(-1);
+  };
+
   // To a day: its first show, or with none, the nearest show the way it's going (back: the one before), never the gap.
   const scrollTo = (date, smooth, back = false) => {
     const shows = cells().filter((c) => !c.classList.contains("show-gap"));
-    let cell = shows.find((c) => c.dataset.date >= date) || shows.at(-1);
+    let cell = landing(shows, date);
     if (!cell) return;
     if (back && cell.dataset.date > date) cell = shows.findLast((c) => c.dataset.date < date) || cell;
     const left = row.scrollLeft + cell.getBoundingClientRect().left - row.getBoundingClientRect().left;
@@ -862,7 +870,7 @@
       requestAnimationFrame(sync);
     };
     const shows = cells().filter((c) => !c.classList.contains("show-gap"));
-    const cell = shows.find((c) => c.dataset.date >= at.today) || shows.at(-1);
+    const cell = landing(shows, at.today);
     at.hold = at.today;
     if (cell) glide(row, row.scrollLeft + cell.getBoundingClientRect().left - row.getBoundingClientRect().left, () => at.afterJump?.());
     at.skip = true; // the calendar: straight there (reel)

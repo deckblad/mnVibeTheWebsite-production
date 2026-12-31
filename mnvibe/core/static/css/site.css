@@ -734,7 +734,9 @@ nav.tabs [aria-current="page"] { color: var(--link); } /* underlined in lit blue
 :is(.show-row, .card-row.dated) > .show-cell > .day-heading { position: absolute; top: 0; left: 0; z-index: 1; margin: 0;
   width: calc(var(--span, 1) * var(--card-w) + (var(--span, 1) - 1) * var(--card-gap) + var(--past-now, 0) * 2 * var(--card-gap));
   white-space: nowrap; overflow: hidden; } /* --past-now: the orange marker of the time now among its shows (show-row.js) */
-:is(.show-row, .card-row.dated) > .show-cell > .day-heading .day-rule { flex: 1 1 auto; }
+:is(.show-row, .card-row.dated) > .show-cell > .day-heading .day-rule { flex: 1 1 auto; margin-right: 0.6rem; }
+/* Nothing to line up with across the row: each glyph only as wide as itself. */
+:is(.show-row, .card-row.dated) > .show-cell > .day-heading .day-glyph { width: auto; }
 :is(.show-row, .card-row) > .show-cell > .row { display: flex; flex-direction: column; gap: 0.35rem; height: 100%; padding: 1rem 1rem 1.6rem; } /* the flyer as far from the top as from the sides */
 :is(.show-row, .card-row) > .show-cell > .row > * { margin: 0; }
 :is(.show-row, .card-row) > .show-cell > .row > .row-thumb img, :is(.show-row, .card-row) > .show-cell > .row > .row-thumb.no-picture { width: 100%; max-width: none; aspect-ratio: 1 / 1; object-fit: cover; }
